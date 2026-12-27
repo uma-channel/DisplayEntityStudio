@@ -1,0 +1,1404 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Display変形スタジオ</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<style>
+  :root {
+    --bg: #f1efe6;
+    --panel: #fdfcf8;
+    --fg: #2a2a25;
+    --muted: #6b6a60;
+    --line: #d9d6c8;
+    --accent: #2e6b3a;
+    --accent-fg: #ffffff;
+    --accent-soft: #e1f2db;
+    --warn: #a4531a;
+    --ok: #17794d;
+    --vp-bg: #e6e3d6;
+    --grid-a: #b3b09f;
+    --grid-b: #cbc8b9;
+    --code-bg: #1d211c;
+    --code-fg: #e2e8d9;
+    --font-body: "Zen Kaku Gothic New", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #161815;
+      --panel: #20231f;
+      --fg: #e6e6dc;
+      --muted: #a2a395;
+      --line: #34382f;
+      --accent: #7fd18b;
+      --accent-fg: #10260f;
+      --accent-soft: #27392b;
+      --warn: #e7a06b;
+      --ok: #5fd39b;
+      --vp-bg: #1f221d;
+      --grid-a: #444839;
+      --grid-b: #31352c;
+      --code-bg: #121410;
+      --code-fg: #d8dccc;
+      color-scheme: dark;
+    }
+  }
+
+  :root[data-theme="dark"] {
+    --bg: #161815;
+    --panel: #20231f;
+    --fg: #e6e6dc;
+    --muted: #a2a395;
+    --line: #34382f;
+    --accent: #7fd18b;
+    --accent-fg: #10260f;
+    --accent-soft: #27392b;
+    --warn: #e7a06b;
+    --ok: #5fd39b;
+    --vp-bg: #1f221d;
+    --grid-a: #444839;
+    --grid-b: #31352c;
+    --code-bg: #121410;
+    --code-fg: #d8dccc;
+    color-scheme: dark;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-body);
+    font-size: 14px;
+    line-height: 1.65;
+    padding-block: 20px 56px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+
+  header,
+  .app,
+  .explain {
+    max-width: 1280px;
+    margin-inline: auto;
+  }
+
+  header {
+    margin-bottom: 14px;
+  }
+
+  h1 {
+    font-size: 1.45rem;
+    line-height: 1.3;
+    margin: 0;
+    font-weight: 700;
+  }
+
+  .lead {
+    margin: 4px 0 0;
+    color: var(--muted);
+    text-wrap: pretty;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+    color: inherit;
+  }
+
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  summary:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .app {
+    display: grid;
+    gap: 16px;
+    align-items: start;
+    grid-template-columns: minmax(0, 1fr) minmax(340px, 430px);
+    grid-template-areas: "vp controls" "out controls";
+  }
+
+  .vp-wrap {
+    grid-area: vp;
+    position: relative;
+  }
+
+  .controls {
+    grid-area: controls;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .output {
+    grid-area: out;
+    min-width: 0;
+  }
+
+  @media (max-width: 920px) {
+    .app {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: "vp" "controls" "out";
+    }
+  }
+
+  #vp {
+    position: relative;
+    width: 100%;
+    height: min(66vh, 640px);
+    min-height: 320px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    overflow: hidden;
+    background: var(--vp-bg);
+    touch-action: none;
+  }
+
+  @media (max-width: 920px) {
+    #vp {
+      height: min(56vh, 480px);
+    }
+  }
+
+  #vp canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .vp-msg {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    text-align: center;
+    color: var(--muted);
+  }
+
+  .bar {
+    position: absolute;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    z-index: 2;
+    max-width: calc(100% - 20px);
+  }
+
+  .bar.tl {
+    top: 10px;
+    left: 10px;
+  }
+
+  .bar.tr {
+    top: 10px;
+    right: 10px;
+    justify-content: flex-end;
+  }
+
+  .bar.bl {
+    bottom: 10px;
+    left: 10px;
+  }
+
+  .bar.br {
+    bottom: 10px;
+    right: 10px;
+  }
+
+  .seg {
+    display: inline-flex;
+    padding: 3px;
+    gap: 2px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 9px;
+  }
+
+  .seg button {
+    border: 0;
+    background: transparent;
+    padding: 5px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    color: var(--muted);
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .seg button[aria-pressed="true"] {
+    background: var(--accent);
+    color: var(--accent-fg);
+  }
+
+  .chip {
+    border: 1px solid var(--line);
+    background: var(--panel);
+    border-radius: 8px;
+    padding: 4px 10px;
+    cursor: pointer;
+    color: var(--muted);
+    font-size: .82rem;
+    white-space: nowrap;
+  }
+
+  .chip[aria-pressed="true"] {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-soft);
+  }
+
+  .chip:hover {
+    border-color: var(--accent);
+  }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .card > h2 {
+    font-size: .95rem;
+    margin: 0;
+    font-weight: 700;
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .card > h2 small {
+    font-weight: 400;
+    color: var(--muted);
+    font-size: .78rem;
+  }
+
+  h3 {
+    font-size: .88rem;
+    margin: 0;
+    font-weight: 700;
+  }
+
+  .row {
+    display: grid;
+    gap: 8px;
+  }
+
+  .r2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .r3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .r4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .f {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  .f > label,
+  .lbl {
+    font-size: .74rem;
+    color: var(--muted);
+    font-weight: 500;
+    letter-spacing: .02em;
+  }
+
+  input[type="number"],
+  input[type="text"],
+  select,
+  textarea {
+    width: 100%;
+    min-width: 0;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    padding: 6px 8px;
+    font-family: var(--font-mono);
+    font-size: .86rem;
+  }
+
+  select,
+  textarea.plain {
+    font-family: var(--font-body);
+  }
+
+  textarea {
+    resize: vertical;
+    line-height: 1.5;
+  }
+
+  input[type="color"] {
+    width: 100%;
+    height: 32px;
+    padding: 2px;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    background: var(--bg);
+  }
+
+  .ax-x label::before,
+  .ax-y label::before,
+  .ax-z label::before {
+    content: "";
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    margin-right: 5px;
+  }
+
+  .ax-x label::before {
+    background: #e5484d;
+  }
+
+  .ax-y label::before {
+    background: #30a46c;
+  }
+
+  .ax-z label::before {
+    background: #3e63dd;
+  }
+
+  .sub {
+    padding-top: 10px;
+    border-top: 1px dashed var(--line);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .sub:first-of-type {
+    border-top: 0;
+    padding-top: 0;
+  }
+
+  .subhead {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .mini {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .mini button {
+    border: 1px solid var(--line);
+    background: var(--bg);
+    border-radius: 6px;
+    padding: 1px 7px;
+    font-size: .74rem;
+    font-family: var(--font-mono);
+    cursor: pointer;
+    color: var(--muted);
+  }
+
+  .mini button:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .tabs button {
+    border: 1px solid var(--line);
+    background: transparent;
+    border-radius: 7px;
+    padding: 3px 10px;
+    font-size: .8rem;
+    cursor: pointer;
+    color: var(--muted);
+  }
+
+  .tabs button[aria-selected="true"] {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--accent);
+    font-weight: 700;
+  }
+
+  .chk {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: .84rem;
+  }
+
+  .chk input {
+    margin: 0;
+  }
+
+  .code {
+    position: relative;
+    background: var(--code-bg);
+    color: var(--code-fg);
+    border-radius: 10px;
+  }
+
+  .code pre {
+    margin: 0;
+    padding: 12px 70px 12px 14px;
+    font-family: var(--font-mono);
+    font-size: .78rem;
+    line-height: 1.6;
+    max-height: 340px;
+    overflow: auto;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+
+  .code button {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    border: 1px solid var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-radius: 6px;
+    padding: 3px 10px;
+    font-size: .78rem;
+    cursor: pointer;
+  }
+
+  .note {
+    font-size: .78rem;
+    color: var(--muted);
+    margin: 0;
+    text-wrap: pretty;
+  }
+
+  .status {
+    font-size: .82rem;
+    margin: 0;
+    min-height: 1.4em;
+  }
+
+  .status.ok {
+    color: var(--ok);
+  }
+
+  .status.err {
+    color: var(--warn);
+  }
+
+  .mat {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 2px;
+    font-family: var(--font-mono);
+    font-size: .76rem;
+  }
+
+  .mat span {
+    background: var(--bg);
+    border-radius: 4px;
+    padding: 2px 6px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .mat span.t {
+    background: var(--accent-soft);
+  }
+
+  .explain {
+    margin-top: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  details.card summary {
+    cursor: pointer;
+    font-weight: 700;
+    font-size: .95rem;
+  }
+
+  details.card[open] summary {
+    margin-bottom: 4px;
+  }
+
+  .explain p,
+  .explain li {
+    margin: 0;
+    font-size: .9rem;
+    text-wrap: pretty;
+  }
+
+  .explain ul {
+    margin: 0;
+    padding-left: 1.2em;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .formula {
+    font-family: var(--font-mono);
+    font-size: .9rem;
+    background: var(--accent-soft);
+    border-radius: 8px;
+    padding: 8px 12px;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+
+  code {
+    font-family: var(--font-mono);
+    font-size: .84em;
+    background: var(--accent-soft);
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+
+  .dgrid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  [hidden] {
+    display: none !important;
+  }
+</style>
+</head>
+<body>
+<header>
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+  <h1 data-en="Display Transform Studio">Display変形スタジオ</h1>
+  <div class="seg" role="group" aria-label="Language / 言語">
+    <button type="button" data-lang="ja" lang="ja" aria-pressed="true">日本語</button>
+    <button type="button" data-lang="en" lang="en" aria-pressed="false">English</button>
+  </div>
+  </div>
+  <p class="lead" data-en="Edit the &lt;code&gt;transformation&lt;/code&gt; of block_display / item_display / text_display in 3D and export it as a summon or data merge command.">block_display / item_display / text_display の <code>transformation</code> を3Dで操作して、summon や data merge のコマンドとして出力します。</p>
+</header>
+
+<main class="app">
+  <section class="vp-wrap">
+    <div id="vp">
+      <div class="bar tl" id="bar-target">
+        <div class="seg" role="group" aria-label="操作対象" data-en-aria-label="Edit target">
+          <button type="button" data-target="T" aria-pressed="true" data-en="Move">移動</button>
+          <button type="button" data-target="L" aria-pressed="false" data-en="Left rot.">左回転</button>
+          <button type="button" data-target="S" aria-pressed="false" data-en="Scale">拡大縮小</button>
+          <button type="button" data-target="R" aria-pressed="false" data-en="Right rot.">右回転</button>
+        </div>
+      </div>
+      <div class="bar tr">
+        <button class="chip" type="button" data-view="iso" data-en="Iso">斜め</button>
+        <button class="chip" type="button" data-view="front" data-en="Front">前</button>
+        <button class="chip" type="button" data-view="side" data-en="Side">横</button>
+        <button class="chip" type="button" data-view="top" data-en="Top">上</button>
+      </div>
+      <div class="bar bl">
+        <button class="chip" type="button" id="opt-space" aria-pressed="true" title="ギズモの軸をローカルにするかワールドにするか" data-en-title="Use local or world axes for the gizmo" data-en="Local axes">ローカル軸</button>
+        <button class="chip" type="button" id="opt-snap" aria-pressed="false" title="移動1/16、回転15°、拡大縮小0.1" data-en-title="Move 1/16, rotate 15°, scale 0.1" data-en="Snap">スナップ</button>
+        <button class="chip" type="button" id="opt-ghost" aria-pressed="true" data-en="Show original">変形前を表示</button>
+        <button class="chip" type="button" id="opt-grid" aria-pressed="true" data-en="Grid">グリッド</button>
+      </div>
+      <div class="vp-msg" id="vp-msg" hidden></div>
+    </div>
+  </section>
+
+  <aside class="controls">
+    <div class="card">
+      <h2 data-en="Target">対象</h2>
+      <div class="row r2">
+        <div class="f"><label for="type" data-en="Entity">エンティティ</label>
+          <select id="type">
+            <option value="block">block_display</option>
+            <option value="item">item_display</option>
+            <option value="text">text_display</option>
+          </select></div>
+        <div class="f" id="f-block"><label for="block-id" data-en="Block ID">ブロックID</label><input id="block-id" type="text" value="minecraft:stone" spellcheck="false"></div>
+        <div class="f" id="f-item" hidden><label for="item-id" data-en="Item ID">アイテムID</label><input id="item-id" type="text" value="minecraft:diamond_sword" spellcheck="false"></div>
+        <div class="f" id="f-textshort" hidden><label for="text-in" data-en="Text">テキスト</label><input id="text-in" type="text" value="Hello" spellcheck="false"></div>
+      </div>
+      <div class="row r2" id="blk-extra">
+        <div class="f"><label for="block-props" data-en="Block states (key=value, ...)">ブロック状態 (key=value, ...)</label><input id="block-props" type="text" placeholder="facing=north,half=top" spellcheck="false"></div>
+        <div class="f"><label for="pivot" data-en="Rotation / scale pivot">回転・拡大の中心</label>
+          <select id="pivot"><option value="corner" data-en="Corner (origin)">角(原点)基準</option><option value="center" data-en="Block center">ブロック中心基準</option></select></div>
+      </div>
+      <div class="row r2" id="item-extra" hidden>
+        <div class="f"><label for="item-count" data-en="Count">個数</label><input id="item-count" type="number" min="1" max="99" value="1"></div>
+        <div class="f"><label for="item-disp">item_display</label>
+          <select id="item-disp">
+            <option value="none">none</option><option value="thirdperson_lefthand">thirdperson_lefthand</option>
+            <option value="thirdperson_righthand">thirdperson_righthand</option><option value="firstperson_lefthand">firstperson_lefthand</option>
+            <option value="firstperson_righthand">firstperson_righthand</option><option value="head">head</option>
+            <option value="gui">gui</option><option value="ground">ground</option><option value="fixed" selected>fixed</option>
+          </select></div>
+      </div>
+      <p class="note" id="type-note"></p>
+    </div>
+
+    <div class="card">
+      <h2><span data-en="Transform">変換</span> <small data-en="Order: right rotation → scale → left rotation → translation">適用順: 右回転 → 拡大縮小 → 左回転 → 移動</small></h2>
+
+      <div class="sub" data-sec="T">
+        <div class="subhead"><h3 data-en="translation">translation(移動)</h3><div class="mini"><button type="button" data-reset="T" data-en="Reset to 0">0に戻す</button></div></div>
+        <div class="row r3">
+          <div class="f ax-x"><label for="T-x">X</label><input id="T-x" type="number" step="0.0625"></div>
+          <div class="f ax-y"><label for="T-y">Y</label><input id="T-y" type="number" step="0.0625"></div>
+          <div class="f ax-z"><label for="T-z">Z</label><input id="T-z" type="number" step="0.0625"></div>
+        </div>
+      </div>
+
+      <div class="sub" id="ed-L"></div>
+
+      <div class="sub" data-sec="S">
+        <div class="subhead"><h3 data-en="scale">scale(拡大縮小)</h3>
+          <div class="mini"><label class="chk"><input id="S-lock" type="checkbox"> <span data-en="Uniform">均等</span></label><button type="button" data-reset="S" data-en="Reset to 1">1に戻す</button></div></div>
+        <div class="row r3">
+          <div class="f ax-x"><label for="S-x">X</label><input id="S-x" type="number" step="0.1"></div>
+          <div class="f ax-y"><label for="S-y">Y</label><input id="S-y" type="number" step="0.1"></div>
+          <div class="f ax-z"><label for="S-z">Z</label><input id="S-z" type="number" step="0.1"></div>
+        </div>
+      </div>
+
+      <div class="sub" id="ed-R"></div>
+    </div>
+
+    <details class="card">
+      <summary data-en="Entity rotation and display settings">エンティティの向きと表示設定</summary>
+      <div class="row r2">
+        <div class="f"><label for="yaw" data-en="Rotation yaw (deg)">Rotation yaw(度)</label><input id="yaw" type="number" step="5" value="0"></div>
+        <div class="f"><label for="pitch" data-en="Rotation pitch (deg)">Rotation pitch(度)</label><input id="pitch" type="number" step="5" value="0"></div>
+      </div>
+      <p class="note" data-en="The rotation of the entity itself. The transformation is applied on top of it. Omitted from the output when 0, 0.">エンティティ自体の向きです。transformation はこの向きの上で適用されます。0, 0 のときは出力に含めません。</p>
+      <div class="row r2">
+        <div class="f"><label for="billboard">billboard</label>
+          <select id="billboard"><option>fixed</option><option>vertical</option><option>horizontal</option><option>center</option></select></div>
+        <div class="f"><label for="tags" data-en="Tags (comma-separated)">Tags (カンマ区切り)</label><input id="tags" type="text" placeholder="my_display" spellcheck="false"></div>
+        <div class="f"><label for="view-range">view_range</label><input id="view-range" type="number" step="0.1" placeholder="1.0"></div>
+        <div class="f"><label for="shadow-radius">shadow_radius</label><input id="shadow-radius" type="number" step="0.1" placeholder="0.0"></div>
+        <div class="f"><label for="shadow-strength">shadow_strength</label><input id="shadow-strength" type="number" step="0.1" placeholder="1.0"></div>
+        <div class="f"><label for="glow-color">glow_color_override</label>
+          <div class="row" style="grid-template-columns:auto 1fr;align-items:center"><input id="glow-on" type="checkbox"><input id="glow-color" type="color" value="#ffaa00"></div></div>
+      </div>
+      <div class="row r3">
+        <div class="f"><label class="chk" for="bright-on"><input id="bright-on" type="checkbox"> brightness</label></div>
+        <div class="f"><label for="bright-sky">sky (0-15)</label><input id="bright-sky" type="number" min="0" max="15" value="15"></div>
+        <div class="f"><label for="bright-block">block (0-15)</label><input id="bright-block" type="number" min="0" max="15" value="15"></div>
+      </div>
+      <div id="text-opts" hidden class="row" style="gap:10px">
+        <div class="f"><label for="text-raw" data-en="text (multiline or SNBT)">text(複数行・SNBT形式も可)</label><textarea id="text-raw" class="plain" rows="3">Hello</textarea></div>
+        <div class="row r3">
+          <div class="f"><label for="line-width">line_width</label><input id="line-width" type="number" placeholder="200"></div>
+          <div class="f"><label for="text-opacity">text_opacity</label><input id="text-opacity" type="number" min="-1" max="255" placeholder="-1"></div>
+          <div class="f"><label for="alignment">alignment</label><select id="alignment"><option>center</option><option>left</option><option>right</option></select></div>
+        </div>
+        <div class="row r3">
+          <label class="chk"><input id="t-shadow" type="checkbox"> shadow</label>
+          <label class="chk"><input id="t-see" type="checkbox"> see_through</label>
+          <label class="chk"><input id="t-defbg" type="checkbox"> default_background</label>
+        </div>
+        <div class="row" style="grid-template-columns:auto 1fr 1fr;align-items:center">
+          <input id="bg-on" type="checkbox" aria-label="背景色を指定" data-en-aria-label="Set background color"><input id="bg-color" type="color" value="#000000">
+          <div class="f"><label for="bg-alpha" data-en="Background opacity 0-255">背景の不透明度 0-255</label><input id="bg-alpha" type="number" min="0" max="255" value="64"></div>
+        </div>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary data-en="Import and matrix decomposition">取り込み・行列の分解</summary>
+      <div class="sub">
+        <h3 data-en="Load an existing command">既存のコマンドを読み込む</h3>
+        <textarea id="imp" rows="4" class="plain" spellcheck="false" placeholder="transformation:{left_rotation:[0f,0f,0f,1f],...} や summon コマンド、16要素の行列をそのまま貼り付け" data-en-placeholder="Paste transformation:{left_rotation:[0f,0f,0f,1f],...}, a summon command, or a 16-element matrix"></textarea>
+        <div><button class="chip" type="button" id="imp-go" data-en="Load">読み込む</button></div>
+        <p class="status" id="imp-status" role="status"></p>
+      </div>
+      <div class="sub">
+        <h3 data-en="Decompose a 3×3 matrix into left rotation, scale and right rotation">3×3行列を左回転・拡大縮小・右回転に分解</h3>
+        <p class="note" data-en="Expresses deformations that rotation alone cannot produce, such as shear, as &lt;code&gt;L · S · R&lt;/code&gt;. Enter values in row-major order.">傾き(シアー)のような回転だけでは作れない変形を、<code>L · S · R</code> の形で求めます。行優先で入力します。</p>
+        <div class="dgrid" id="dgrid"></div>
+        <div class="mini" style="gap:6px">
+          <button class="chip" type="button" id="dm-cur" data-en="Use current matrix">現在の行列を入れる</button>
+          <button class="chip" type="button" id="dm-go" data-en="Decompose and apply">分解して適用</button>
+        </div>
+        <p class="status" id="dm-status" role="status"></p>
+      </div>
+    </details>
+  </aside>
+
+  <section class="output card">
+    <h2><span data-en="Output">出力</span> <small id="out-sub"></small></h2>
+    <div class="row r3">
+      <div class="f"><label for="fmt" data-en="Rotation format">回転の書式</label>
+        <select id="fmt"><option value="quat" data-en="Quaternion [x,y,z,w]">クォータニオン [x,y,z,w]</option><option value="axis" data-en="Axis-angle {angle,axis}">軸と角度 {angle,axis}</option><option value="matrix" data-en="4×4 matrix (16 elements)">4×4行列(16要素)</option></select></div>
+      <div class="f"><label for="pos" data-en="summon position">summonの座標</label><input id="pos" type="text" value="~ ~ ~" spellcheck="false"></div>
+      <div class="f"><label for="sel" data-en="Selector">セレクタ</label><input id="sel" type="text" placeholder="@n[type=block_display]" spellcheck="false"></div>
+    </div>
+    <div class="row" style="grid-template-columns:auto 1fr 1fr;align-items:end">
+      <label class="chk" for="interp-on" style="padding-bottom:7px"><input id="interp-on" type="checkbox"> <span data-en="Interpolate">補間</span></label>
+      <div class="f"><label for="interp-dur">interpolation_duration (tick)</label><input id="interp-dur" type="number" min="0" value="20"></div>
+      <div class="f"><label for="interp-start">start_interpolation</label><input id="interp-start" type="number" value="0"></div>
+    </div>
+    <div class="tabs" role="tablist" id="cmd-tabs">
+      <button type="button" role="tab" data-cmd="summon" aria-selected="true">summon</button>
+      <button type="button" role="tab" data-cmd="merge" aria-selected="false">data merge</button>
+      <button type="button" role="tab" data-cmd="modify" aria-selected="false" data-en="data modify (transformation only)">data modify(transformationのみ)</button>
+      <button type="button" role="tab" data-cmd="nbt" aria-selected="false" data-en="NBT only">NBTのみ</button>
+    </div>
+    <div class="code"><pre id="out"></pre><button type="button" id="copy" data-en="Copy">コピー</button></div>
+    <p class="note" id="out-note"></p>
+    <h3 data-en="Transformation matrix (row-major 4×4)">変換行列(行優先 4×4)</h3>
+    <div class="mat" id="mat"></div>
+  </section>
+</main>
+
+<section class="explain">
+  <details class="card" open>
+    <summary data-en="How left_rotation and right_rotation work">left_rotation と right_rotation の計算</summary>
+    <p data-en="The four values of a transformation combine into the single matrix below. A vertex &lt;code&gt;p&lt;/code&gt; is transformed from right to left.">transformation は4つの値から、次の1つの行列にまとめられます。頂点 <code>p</code> は右から順に変換されます。</p>
+    <div class="formula">p' = T + L · S · R · p</div>
+    <ul>
+      <li data-en="&lt;b&gt;right_rotation (R)&lt;/b&gt;: rotates the shape itself first. The scale that follows acts on the rotated shape along the coordinate axes."><b>right_rotation (R)</b>: 最初に形そのものを回します。回した後の形に対して、あとの拡大縮小が座標軸の向きで掛かります。</li>
+      <li data-en="&lt;b&gt;scale (S)&lt;/b&gt;: stretches or shrinks along the X, Y and Z axes. Negative values mirror the shape."><b>scale (S)</b>: X・Y・Zの軸方向に伸び縮みさせます。負の値で反転します。</li>
+      <li data-en="&lt;b&gt;left_rotation (L)&lt;/b&gt;: rotates everything after scaling, including the stretch direction."><b>left_rotation (L)</b>: 拡大縮小のあとで、全体を回します。伸ばした方向ごと回転します。</li>
+      <li data-en="&lt;b&gt;translation (T)&lt;/b&gt;: shifts the position last. Rotation and scale do not affect it."><b>translation (T)</b>: 最後に位置をずらします。回転や拡大縮小の影響は受けません。</li>
+    </ul>
+    <p data-en="If you only need rotation, &lt;b&gt;use left_rotation and leave right_rotation at its default&lt;/b&gt;. When scale is uniform (X=Y=Z), the overall rotation equals &lt;code&gt;L · R&lt;/code&gt; combined into one value.">回転だけを使うなら、<b>left_rotation に入れて right_rotation は初期値のまま</b>で十分です。scale が均等(X=Y=Z)なら、全体の回転は <code>L · R</code> を1つにまとめた値と同じになります。</p>
+    <p data-en="Using both matters only when scale is non-uniform. For example, combining a 45° Y rotation with a 2× X scale gives two different results:">scale が不均等なときだけ、両方の使い分けが効きます。たとえば Y軸45°の回転と X方向の2倍拡大を組み合わせると、次の2通りになります。</p>
+    <ul>
+      <li data-en="left=Y45°, scale=(2,1,1), right=none: a box stretched along X is then rotated 45°. It stays a rectangular box.">left=Y45°、scale=(2,1,1)、right=なし: X方向に伸ばした直方体を、そのまま45°回します。形は直方体のままです。</li>
+      <li data-en="left=none, scale=(2,1,1), right=Y45°: rotate 45° first, then stretch along the world X axis. The shape becomes a slanted rhombus.">left=なし、scale=(2,1,1)、right=Y45°: 先に45°回してから、世界のX方向に伸ばします。ひし形のように傾いた形になります。</li>
+    </ul>
+    <p data-en="A quaternion is written as &lt;code&gt;[x, y, z, w]&lt;/code&gt; and built from a unit axis &lt;code&gt;n&lt;/code&gt; and an angle &lt;code&gt;θ&lt;/code&gt; like this:">クォータニオンは <code>[x, y, z, w]</code> の順で、軸 <code>n</code>(長さ1)と角度 <code>θ</code> から次のように作ります。</p>
+    <div class="formula">q = ( sin(θ/2)·nx, sin(θ/2)·ny, sin(θ/2)·nz, cos(θ/2) )</div>
+    <p data-en="For example, 90° around the Y axis is &lt;code&gt;[0f, 0.707107f, 0f, 0.707107f]&lt;/code&gt;. Keep its length at 1. &lt;code&gt;-q&lt;/code&gt;, with a negative &lt;code&gt;w&lt;/code&gt;, is the same rotation. When multiplying two rotations, write the one applied later on the left.">たとえば Y軸まわりに90°なら <code>[0f, 0.707107f, 0f, 0.707107f]</code> です。長さは常に1になるようにします。<code>w</code> を負にした <code>-q</code> は同じ回転を表します。2つの回転を続けて掛けるときは、あとに適用する側を左に書きます。</p>
+    <p data-en="The formula above covers a single axis. The Euler angle inputs on this page follow Three.js: a product of rotation matrices in the selected order (&lt;code&gt;Rx · Ry · Rz&lt;/code&gt; for XYZ).">角度から作る式は、1つの軸のとき上のとおりです。このページのオイラー角入力は、Three.js と同じく選んだ順序の回転行列の積として扱います(XYZなら <code>Rx · Ry · Rz</code>)。</p>
+    <p data-en="&lt;b&gt;Block center pivot&lt;/b&gt;: a block_display has its origin at a corner of the block, so rotating or scaling pivots around that corner, not the center. With the center pivot, the output uses &lt;code&gt;T&#x27; = T + c − L·S·R·c&lt;/code&gt; so that the center &lt;code&gt;(0.5, 0.5, 0.5)&lt;/code&gt; stays put. item_display and text_display need no correction because their origins are already near the center."><b>ブロックの中心基準</b>: block_display の原点はブロックの角です。そのため回転や拡大をすると、中心ではなく角を軸に動きます。中心基準にすると、中心 <code>(0.5, 0.5, 0.5)</code> が動かないように <code>T' = T + c − L·S·R·c</code> を計算して出力します。item_display と text_display は原点が中心側なので、この補正は要りません。</p>
+  </details>
+  <p class="note" data-en="Text and item sizes in the 3D view are approximate and differ slightly from in-game rendering. The transformation values themselves are exactly in the format the game reads.">3D表示のテキストやアイテムの大きさは概略です。ゲーム内の描画とは少し違います。transformation の数値自体は、ゲームが読む形式そのままです。</p>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/TransformControls.js"></script>
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var vpEl = $("vp");
+
+  // 言語切り替え。日本語は HTML の元の内容、英語は data-en* 属性から取ります。
+  // 手動で選んだ言語を優先し、なければブラウザの第一言語が日本語のときだけ日本語、それ以外は英語にします。
+  var lang = "en", onLang = null;
+  var preferred = (navigator.languages && navigator.languages[0]) || navigator.language || "";
+  if (/^ja\b/i.test(preferred)) lang = "ja";
+  try { var saved = localStorage.getItem("displayLang"); if (saved === "ja" || saved === "en") lang = saved; } catch (e) {}
+  function tr(ja, en) { return lang === "en" ? en : ja; }
+  function say(el, ja, en) { el.setAttribute("data-ja", ja); el.setAttribute("data-en", en); el.textContent = tr(ja, en); }
+  function applyLang() {
+    document.documentElement.lang = lang;
+    document.title = tr("Display変形スタジオ", "Display Transform Studio");
+    document.querySelectorAll("[data-en]").forEach(function (el) {
+      if (!el.hasAttribute("data-ja")) el.setAttribute("data-ja", el.innerHTML);
+      el.innerHTML = el.getAttribute(tr("data-ja", "data-en"));
+    });
+    ["title", "placeholder", "aria-label"].forEach(function (name) {
+      document.querySelectorAll("[data-en-" + name + "]").forEach(function (el) {
+        if (!el.hasAttribute("data-ja-" + name)) el.setAttribute("data-ja-" + name, el.getAttribute(name));
+        el.setAttribute(name, el.getAttribute(tr("data-ja-", "data-en-") + name));
+      });
+    });
+    document.querySelectorAll("[data-lang]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-lang") === lang)); });
+  }
+  document.querySelectorAll("[data-lang]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      lang = b.getAttribute("data-lang");
+      try { localStorage.setItem("displayLang", lang); } catch (e) {}
+      applyLang();
+      if (onLang) onLang();
+    });
+  });
+  applyLang();
+  if (typeof THREE === "undefined" || !THREE.OrbitControls || !THREE.TransformControls) {
+    var m = $("vp-msg"); m.hidden = false;
+    say(m, "3Dライブラリを読み込めませんでした。数値入力とコマンド出力はこのまま使えません。ページを開き直してください。", "Could not load the 3D library, so number inputs and command output are unavailable. Please reload the page.");
+    return;
+  }
+  var V3 = THREE.Vector3, Q = THREE.Quaternion, M4 = THREE.Matrix4, Eu = THREE.Euler;
+  var D2R = Math.PI / 180, R2D = 180 / Math.PI;
+  var C = new V3(0.5, 0.5, 0.5);
+
+  var st = {
+    T: new V3(0, 0, 0), L: new Q(), S: new V3(1, 1, 1), R: new Q(),
+    type: "block", pivot: "corner", target: "T",
+    eo: { L: "XYZ", R: "XYZ" }, rmode: { L: "euler", R: "euler" }
+  };
+
+  function clean(x) { return Math.abs(x) < 1e-7 ? 0 : x; }
+  function f6(x) { return (+clean(x).toFixed(6)).toString(); }
+  function nf(x) { return f6(x) + "f"; }
+  function fld(x) { return (+clean(x).toFixed(4)).toString(); }
+  function canon(q) { var c = q.clone().normalize(); if (c.w < 0) { c.x = -c.x; c.y = -c.y; c.z = -c.z; c.w = -c.w; } return c; }
+  function quatStr(q) { var c = canon(q); return "[" + [c.x, c.y, c.z, c.w].map(nf).join(",") + "]"; }
+  function axisAngle(q) {
+    var c = canon(q), w = Math.min(1, Math.max(-1, c.w)), s = Math.sqrt(1 - w * w);
+    if (s < 1e-6) return { ang: 0, ax: [0, 1, 0] };
+    return { ang: 2 * Math.acos(w), ax: [c.x / s, c.y / s, c.z / s] };
+  }
+  function axisStr(q) { var a = axisAngle(q); return "{angle:" + nf(a.ang) + ",axis:[" + a.ax.map(nf).join(",") + "]}"; }
+  function vecStr(v) { return "[" + [v.x, v.y, v.z].map(nf).join(",") + "]"; }
+
+  function linearM() {
+    var l = new M4().makeRotationFromQuaternion(st.L);
+    var s = new M4().makeScale(st.S.x, st.S.y, st.S.z);
+    var r = new M4().makeRotationFromQuaternion(st.R);
+    return l.multiply(s).multiply(r);
+  }
+  function actualT() {
+    if (st.type !== "block" || st.pivot === "corner") return st.T.clone();
+    var lin = linearM();
+    return st.T.clone().add(C).sub(C.clone().applyMatrix4(lin));
+  }
+  function fullM() { return linearM().setPosition(actualT()); }
+  function rowMajor(m) {
+    var e = m.elements, out = [];
+    for (var r = 0; r < 4; r++) for (var c = 0; c < 4; c++) out.push(e[c * 4 + r]);
+    return out;
+  }
+
+  var renderer, scene, camera, oc, tc, grid, ghost, mesh, edges;
+  var ent = new THREE.Group(), nT = new THREE.Group(), nL = new THREE.Group(), nS = new THREE.Group(), nR = new THREE.Group();
+  var pR = new THREE.Group();
+  var ghostOn = true, gridOn = true, snapOn = false, spaceLocal = true;
+  var needRender = false;
+  var css = function (n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); };
+
+  try {
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, preserveDrawingBuffer: false });
+  } catch (e) {
+    var mm = $("vp-msg"); mm.hidden = false; say(mm, "このブラウザでは3D表示(WebGL)を使えません。", "This browser cannot use the 3D view (WebGL).");
+    return;
+  }
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  vpEl.insertBefore(renderer.domElement, vpEl.firstChild);
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(42, 1, 0.05, 200);
+  scene.add(new THREE.AmbientLight(0xffffff, 0.78));
+  var dl = new THREE.DirectionalLight(0xffffff, 0.55); dl.position.set(3, 6, 4); scene.add(dl);
+  scene.add(ent);
+  ent.add(nT); nT.add(nL); nL.add(nS); nS.add(nR); nL.add(pR);
+
+  var axes = new THREE.AxesHelper(2.2); scene.add(axes);
+  var origin = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 12), new THREE.MeshBasicMaterial({ color: 0x888888 }));
+  scene.add(origin);
+
+  function label(txt, color, pos) {
+    var c = document.createElement("canvas"); c.width = c.height = 64;
+    var g = c.getContext("2d"); g.fillStyle = color; g.font = "bold 44px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(txt, 32, 34);
+    var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false }));
+    sp.scale.set(0.22, 0.22, 1); sp.position.copy(pos); scene.add(sp);
+  }
+  label("X", "#e5484d", new V3(2.45, 0, 0)); label("Y", "#30a46c", new V3(0, 2.45, 0)); label("Z", "#3e63dd", new V3(0, 0, 2.45));
+
+  function makeGrid() {
+    if (grid) scene.remove(grid);
+    grid = new THREE.GridHelper(12, 24, new THREE.Color(css("--grid-a") || "#b3b09f"), new THREE.Color(css("--grid-b") || "#cbc8b9"));
+    grid.visible = gridOn; scene.add(grid);
+  }
+  function applyTheme() {
+    renderer.setClearColor(new THREE.Color(css("--vp-bg") || "#e6e3d6"));
+    makeGrid();
+    if (edges) edges.material.color.set(css("--fg") || "#222222");
+    if (ghost) ghost.material.color.set(css("--muted") || "#666666");
+    requestRender();
+  }
+
+  oc = new THREE.OrbitControls(camera, renderer.domElement);
+  oc.enableDamping = false; oc.target.set(0.5, 0.5, 0.5);
+  oc.addEventListener("change", requestRender);
+  tc = new THREE.TransformControls(camera, renderer.domElement);
+  tc.setSize(0.9);
+  scene.add(tc);
+  tc.addEventListener("change", requestRender);
+  tc.addEventListener("dragging-changed", function (e) { oc.enabled = !e.value; });
+  tc.addEventListener("objectChange", onGizmo);
+
+  function setView(name) {
+    var t = oc.target.set(0.5, 0.5, 0.5);
+    var p = { iso: [3.0, 2.4, 3.6], front: [0.5, 0.5, 5.2], side: [5.2, 0.5, 0.5], top: [0.5, 5.6, 0.51] }[name] || [3, 2.4, 3.6];
+    camera.position.set(p[0], p[1], p[2]); camera.lookAt(t); oc.update(); requestRender();
+  }
+
+  function requestRender() {
+    if (needRender) return; needRender = true;
+    requestAnimationFrame(function () { needRender = false; renderer.render(scene, camera); });
+  }
+  function resize() {
+    var w = vpEl.clientWidth, h = vpEl.clientHeight; if (!w || !h) return;
+    renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); requestRender();
+  }
+  if (window.ResizeObserver) new ResizeObserver(resize).observe(vpEl); else window.addEventListener("resize", resize);
+
+  function hashHue(s) { var h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h % 360; }
+  function faceTex(txt, hue, light, arrow) {
+    var c = document.createElement("canvas"); c.width = c.height = 128;
+    var g = c.getContext("2d");
+    g.fillStyle = "hsl(" + hue + ",42%," + light + "%)"; g.fillRect(0, 0, 128, 128);
+    g.strokeStyle = "rgba(0,0,0,.35)"; g.lineWidth = 4; g.strokeRect(2, 2, 124, 124);
+    g.fillStyle = "rgba(255,255,255,.92)"; g.font = "bold 40px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(txt, 64, 70);
+    if (arrow) { g.beginPath(); g.moveTo(64, 10); g.lineTo(80, 32); g.lineTo(48, 32); g.closePath(); g.fill(); }
+    var t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t;
+  }
+  function boxMats(hue) {
+    var names = ["+X", "−X", "+Y", "−Y", "+Z", "−Z"], hues = [4, 4, 148, 148, 224, 224], lights = [48, 36, 46, 34, 52, 40];
+    return names.map(function (n, i) {
+      return new THREE.MeshLambertMaterial({ map: faceTex(n, (hues[i] + hue * 0.0) % 360, lights[i], i !== 2 && i !== 3) });
+    });
+  }
+  function textTex(lines) {
+    var c = document.createElement("canvas"), g = c.getContext("2d");
+    var px = 64, maxLen = 1; lines.forEach(function (l) { maxLen = Math.max(maxLen, l.length); });
+    c.width = Math.max(128, Math.min(2048, maxLen * px * 0.62 + 40)); c.height = Math.max(96, lines.length * px * 1.2 + 24);
+    g.fillStyle = "rgba(20,20,20,.55)"; g.fillRect(0, 0, c.width, c.height);
+    g.fillStyle = "#fff"; g.font = "bold " + px + "px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+    lines.forEach(function (l, i) { g.fillText(l, c.width / 2, 12 + (i + 0.5) * px * 1.2); });
+    var t = new THREE.CanvasTexture(c); t.anisotropy = 4; return { tex: t, aspect: c.width / c.height, lines: lines.length, maxLen: maxLen };
+  }
+  function textLines() {
+    var raw = $("text-raw").value || "";
+    var m = raw.match(/^\s*"((?:[^"\\]|\\.)*)"\s*$/);
+    if (m) raw = m[1].replace(/\\n/g, "\n");
+    else if (/^\s*[\{\[]/.test(raw)) { var t = raw.match(/text\s*:\s*"((?:[^"\\]|\\.)*)"/); raw = t ? t[1].replace(/\\n/g, "\n") : "text"; }
+    return raw.split("\n");
+  }
+  function buildMesh() {
+    if (mesh) { nR.remove(mesh); mesh = null; }
+    if (ghost) { ent.remove(ghost); ghost = null; }
+    var geo, mats, base = new V3(0, 0, 0);
+    if (st.type === "block") {
+      geo = new THREE.BoxGeometry(1, 1, 1); mats = boxMats(hashHue($("block-id").value)); base.set(0.5, 0.5, 0.5);
+    } else if (st.type === "item") {
+      geo = new THREE.BoxGeometry(1, 1, 0.0625);
+      var face = new THREE.MeshLambertMaterial({ map: faceTex("ITEM", hashHue($("item-id").value), 44, true) });
+      var side = new THREE.MeshLambertMaterial({ color: 0x8a8f9c });
+      mats = [side, side, side, side, face, face];
+    } else {
+      var tt = textTex(textLines()), h = Math.max(0.28, tt.lines * 0.26), w = Math.max(0.5, h * tt.aspect);
+      geo = new THREE.PlaneGeometry(w, h); geo.translate(0, h / 2, 0);
+      mats = new THREE.MeshBasicMaterial({ map: tt.tex, side: THREE.DoubleSide, transparent: true });
+    }
+    mesh = new THREE.Mesh(geo, mats);
+    edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: new THREE.Color(css("--fg") || "#222") }));
+    mesh.add(edges); nR.add(mesh);
+    ghost = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: new THREE.Color(css("--muted") || "#666"), transparent: true, opacity: 0.8 }));
+    ghost.position.copy(base); ghost.visible = ghostOn; ent.add(ghost);
+    mesh.userData.base = base;
+  }
+
+  function pivotOffset() { return st.type === "block" && st.pivot === "center" ? C : new V3(0, 0, 0); }
+  function gizmoNode() { return { T: nT, L: nL, S: nS, R: pR }[st.target]; }
+  function attachGizmo() {
+    tc.detach();
+    tc.attach(gizmoNode());
+    tc.setMode({ T: "translate", L: "rotate", S: "scale", R: "rotate" }[st.target]);
+    tc.setSpace(st.target === "S" || spaceLocal ? "local" : "world");
+    applySnap(); requestRender();
+  }
+  function applySnap() {
+    tc.setTranslationSnap(snapOn ? 0.0625 : null);
+    tc.setRotationSnap(snapOn ? 15 * D2R : null);
+    tc.setScaleSnap(snapOn ? 0.1 : null);
+  }
+  function onGizmo() {
+    if (st.target === "T") st.T.copy(nT.position).sub(pivotOffset());
+    else if (st.target === "L") st.L.copy(nL.quaternion).normalize();
+    else if (st.target === "S") st.S.copy(nS.scale);
+    else if (st.target === "R") st.R.copy(pR.quaternion).normalize();
+    if (st.target === "S" && $("S-lock").checked) {
+      var v = [st.S.x, st.S.y, st.S.z].sort(function (a, b) { return Math.abs(b - 1) - Math.abs(a - 1); })[0];
+      st.S.set(v, v, v); nS.scale.copy(st.S);
+    }
+    sync("gizmo");
+  }
+
+  function sync(src) {
+    nT.position.copy(st.T).add(pivotOffset());
+    nL.quaternion.copy(st.L);
+    nS.scale.copy(st.S);
+    nR.quaternion.copy(st.R);
+    pR.quaternion.copy(st.R);
+    if (mesh) mesh.position.copy(st.type === "block" && st.pivot === "center" ? new V3(0, 0, 0) : mesh.userData.base);
+    var yaw = parseFloat($("yaw").value) || 0, pitch = parseFloat($("pitch").value) || 0;
+    ent.quaternion.setFromEuler(new Eu(pitch * D2R, -yaw * D2R, 0, "YXZ"));
+    ent.updateMatrixWorld(true);
+    refreshFields(src);
+    renderOutput();
+    requestRender();
+  }
+
+  function put(id, v) { var el = $(id); if (el && document.activeElement !== el) el.value = v; }
+  function refreshFields(src) {
+    ["x", "y", "z"].forEach(function (a) { put("T-" + a, fld(st.T[a])); put("S-" + a, fld(st.S[a])); });
+    ["L", "R"].forEach(function (k) {
+      var q = st[k];
+      if (src !== k + "-euler") {
+        var e = new Eu().setFromQuaternion(q, st.eo[k]);
+        put(k + "-e0", fld(e.x * R2D)); put(k + "-e1", fld(e.y * R2D)); put(k + "-e2", fld(e.z * R2D));
+      }
+      if (src !== k + "-quat") {
+        var c = canon(q);
+        put(k + "-qx", fld(c.x)); put(k + "-qy", fld(c.y)); put(k + "-qz", fld(c.z)); put(k + "-qw", fld(c.w));
+      }
+      if (src !== k + "-axis") {
+        var a = axisAngle(q);
+        put(k + "-ax", fld(a.ax[0])); put(k + "-ay", fld(a.ax[1])); put(k + "-az", fld(a.ax[2])); put(k + "-an", fld(a.ang * R2D));
+      }
+    });
+  }
+  function num(id) { var v = parseFloat($(id).value); return isNaN(v) ? null : v; }
+
+  function buildRotEditor(k, title) {
+    var host = $("ed-" + k);
+    host.innerHTML =
+      '<div class="subhead"><h3 data-en="' + title + '">' + title + (k === "L" ? "(左回転)" : "(右回転)") + '</h3><div class="mini">' +
+      ["X-90", "X+90", "Y-90", "Y+90", "Z-90", "Z+90"].map(function (s) { return '<button type="button" data-q="' + k + ":" + s + '">' + s.replace("-", "−") + "°</button>"; }).join("") +
+      '<button type="button" data-reset="' + k + '" data-en="Reset">初期化</button></div></div>' +
+      '<div class="tabs" data-rt="' + k + '">' +
+      '<button type="button" data-m="euler" aria-selected="true" data-en="Euler">オイラー角</button>' +
+      '<button type="button" data-m="quat" aria-selected="false" data-en="Quaternion">クォータニオン</button>' +
+      '<button type="button" data-m="axis" aria-selected="false" data-en="Axis-angle">軸と角度</button></div>' +
+      '<div data-pane="' + k + ':euler"><div class="row r4">' +
+      ["x", "y", "z"].map(function (a, i) { return '<div class="f ax-' + a + '"><label for="' + k + "-e" + i + '" data-en="' + a.toUpperCase() + ' (deg)">' + a.toUpperCase() + '(度)</label><input id="' + k + "-e" + i + '" type="number" step="5"></div>'; }).join("") +
+      '<div class="f"><label for="' + k + '-eo" data-en="Order">順序</label><select id="' + k + '-eo">' + ["XYZ", "XZY", "YXZ", "YZX", "ZXY", "ZYX"].map(function (o) { return "<option>" + o + "</option>"; }).join("") + "</select></div></div></div>" +
+      '<div data-pane="' + k + ':quat" hidden><div class="row r4">' +
+      ["x", "y", "z", "w"].map(function (a) { return '<div class="f"><label for="' + k + "-q" + a + '">' + a + '</label><input id="' + k + "-q" + a + '" type="number" step="0.01"></div>'; }).join("") +
+      '</div><p class="note" data-en="Values are normalized to length 1 automatically.">入力した値は自動で長さ1に揃えます。</p></div>' +
+      '<div data-pane="' + k + ':axis" hidden><div class="row r4">' +
+      ["x", "y", "z"].map(function (a) { return '<div class="f ax-' + a + '"><label for="' + k + "-a" + a + '" data-en="Axis ' + a.toUpperCase() + '">軸' + a.toUpperCase() + '</label><input id="' + k + "-a" + a + '" type="number" step="0.1"></div>'; }).join("") +
+      '<div class="f"><label for="' + k + '-an" data-en="Angle (deg)">角度(度)</label><input id="' + k + '-an" type="number" step="5"></div></div></div>';
+    host.querySelectorAll("[data-rt] button").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var m = b.getAttribute("data-m"); st.rmode[k] = m;
+        host.querySelectorAll("[data-rt] button").forEach(function (x) { x.setAttribute("aria-selected", String(x === b)); });
+        host.querySelectorAll("[data-pane]").forEach(function (p) { p.hidden = p.getAttribute("data-pane") !== k + ":" + m; });
+      });
+    });
+    $(k + "-eo").addEventListener("change", function () { st.eo[k] = $(k + "-eo").value; sync(""); });
+    function fromEuler() {
+      var a = num(k + "-e0"), b = num(k + "-e1"), c = num(k + "-e2"); if (a === null || b === null || c === null) return;
+      st[k].setFromEuler(new Eu(a * D2R, b * D2R, c * D2R, st.eo[k])); sync(k + "-euler");
+    }
+    function fromQuat() {
+      var x = num(k + "-qx"), y = num(k + "-qy"), z = num(k + "-qz"), w = num(k + "-qw"); if ([x, y, z, w].some(function (v) { return v === null; })) return;
+      var q = new Q(x, y, z, w); if (q.length() < 1e-9) return; st[k].copy(q.normalize()); sync(k + "-quat");
+    }
+    function fromAxis() {
+      var x = num(k + "-ax"), y = num(k + "-ay"), z = num(k + "-az"), n = num(k + "-an"); if ([x, y, z, n].some(function (v) { return v === null; })) return;
+      var ax = new V3(x, y, z); if (ax.length() < 1e-9) return; st[k].setFromAxisAngle(ax.normalize(), n * D2R); sync(k + "-axis");
+    }
+    ["e0", "e1", "e2"].forEach(function (s) { $(k + "-" + s).addEventListener("input", fromEuler); });
+    ["qx", "qy", "qz", "qw"].forEach(function (s) { $(k + "-" + s).addEventListener("input", fromQuat); $(k + "-" + s).addEventListener("change", function () { sync(""); }); });
+    ["ax", "ay", "az", "an"].forEach(function (s) { $(k + "-" + s).addEventListener("input", fromAxis); $(k + "-" + s).addEventListener("change", function () { sync(""); }); });
+  }
+  buildRotEditor("L", "left_rotation");
+  buildRotEditor("R", "right_rotation");
+
+  document.querySelectorAll("[data-q]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var p = b.getAttribute("data-q").split(":"), k = p[0], ax = p[1][0], sg = p[1][1] === "-" ? -1 : 1;
+      var v = new V3(ax === "X" ? 1 : 0, ax === "Y" ? 1 : 0, ax === "Z" ? 1 : 0);
+      st[k].premultiply(new Q().setFromAxisAngle(v, sg * Math.PI / 2)).normalize(); sync("");
+    });
+  });
+  document.querySelectorAll("[data-reset]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var k = b.getAttribute("data-reset");
+      if (k === "T") st.T.set(0, 0, 0); else if (k === "S") st.S.set(1, 1, 1); else st[k].identity();
+      sync("");
+    });
+  });
+  ["x", "y", "z"].forEach(function (a) {
+    $("T-" + a).addEventListener("input", function () { var v = num("T-" + a); if (v === null) return; st.T[a] = v; sync(""); });
+    $("S-" + a).addEventListener("input", function () {
+      var v = num("S-" + a); if (v === null) return;
+      if ($("S-lock").checked) st.S.set(v, v, v); else st.S[a] = v;
+      sync("");
+    });
+    $("T-" + a).addEventListener("change", function () { sync(""); });
+    $("S-" + a).addEventListener("change", function () { sync(""); });
+  });
+  $("S-lock").addEventListener("change", function () { if ($("S-lock").checked) { var v = st.S.x; st.S.set(v, v, v); sync(""); } });
+
+  document.querySelectorAll("[data-target]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      st.target = b.getAttribute("data-target");
+      document.querySelectorAll("[data-target]").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+      attachGizmo();
+    });
+  });
+  document.querySelectorAll("[data-view]").forEach(function (b) { b.addEventListener("click", function () { setView(b.getAttribute("data-view")); }); });
+  function toggle(id, fn) { var b = $(id); b.addEventListener("click", function () { var v = b.getAttribute("aria-pressed") !== "true"; b.setAttribute("aria-pressed", String(v)); fn(v); }); }
+  toggle("opt-space", function (v) { spaceLocal = v; say($("opt-space"), v ? "ローカル軸" : "ワールド軸", v ? "Local axes" : "World axes"); attachGizmo(); });
+  toggle("opt-snap", function (v) { snapOn = v; applySnap(); });
+  toggle("opt-ghost", function (v) { ghostOn = v; if (ghost) ghost.visible = v; requestRender(); });
+  toggle("opt-grid", function (v) { gridOn = v; if (grid) grid.visible = v; requestRender(); });
+
+  var typeNotes = {
+    block: ["block_display はブロックの角が原点です。回転や拡大の中心をブロック中心にしたいときは、上の「回転・拡大の中心」を切り替えます。", "A block_display has its origin at a block corner. To rotate or scale around the block center, change \"Rotation / scale pivot\" above."],
+    item: ["item_display は原点がアイテムの中心です。3D表示は薄い板で概略を示しています。", "An item_display has its origin at the item center. The 3D view approximates it with a thin plate."],
+    text: ["text_display は原点がテキストの下端中央です。3D表示のサイズは概略です。", "A text_display has its origin at the bottom center of the text. The size in the 3D view is approximate."]
+  };
+  function setType(t) {
+    st.type = t;
+    $("f-block").hidden = t !== "block"; $("blk-extra").hidden = t !== "block";
+    $("f-item").hidden = t !== "item"; $("item-extra").hidden = t !== "item";
+    $("f-textshort").hidden = t !== "text"; $("text-opts").hidden = t !== "text";
+    say($("type-note"), typeNotes[t][0], typeNotes[t][1]);
+    buildMesh(); applyTheme(); sync("");
+  }
+  $("type").addEventListener("change", function () { setType($("type").value); });
+  $("pivot").addEventListener("change", function () { st.pivot = $("pivot").value; sync(""); attachGizmo(); });
+  $("block-id").addEventListener("input", function () { buildMesh(); sync(""); });
+  $("item-id").addEventListener("input", function () { buildMesh(); sync(""); });
+  $("text-in").addEventListener("input", function () { $("text-raw").value = $("text-in").value; buildMesh(); sync(""); });
+  $("text-raw").addEventListener("input", function () { $("text-in").value = $("text-raw").value.split("\n")[0]; buildMesh(); sync(""); });
+  ["yaw", "pitch"].forEach(function (id) { $(id).addEventListener("input", function () { sync(""); }); });
+
+  var cmd = "summon";
+  function esc(s) { return '"' + s.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\n") + '"'; }
+  function nsId(s) { s = (s || "").trim() || "stone"; return s.indexOf(":") >= 0 ? s : "minecraft:" + s; }
+  function transformValue(fmt) {
+    if (fmt === "matrix") return "[" + rowMajor(fullM()).map(nf).join(",") + "]";
+    var rs = fmt === "axis" ? axisStr : quatStr;
+    return "{left_rotation:" + rs(st.L) + ",right_rotation:" + rs(st.R) + ",scale:" + vecStr(st.S) + ",translation:" + vecStr(actualT()) + "}";
+  }
+  function typeFields() {
+    var out = [];
+    if (st.type === "block") {
+      var props = ($("block-props").value || "").split(",").map(function (s) { return s.trim(); }).filter(Boolean).map(function (s) {
+        var i = s.indexOf("="); return i > 0 ? s.slice(0, i).trim() + ":" + esc(s.slice(i + 1).trim()) : "";
+      }).filter(Boolean);
+      out.push("block_state:{Name:" + esc(nsId($("block-id").value)) + (props.length ? ",Properties:{" + props.join(",") + "}" : "") + "}");
+    } else if (st.type === "item") {
+      out.push("item:{id:" + esc(nsId($("item-id").value)) + ",count:" + Math.max(1, parseInt($("item-count").value, 10) || 1) + "}");
+      if ($("item-disp").value !== "none") out.push("item_display:" + esc($("item-disp").value));
+    } else {
+      var raw = $("text-raw").value;
+      out.push("text:" + (/^\s*[\{\["']/.test(raw) ? raw.trim() : esc(raw)));
+      var lw = num("line-width"); if (lw !== null) out.push("line_width:" + Math.round(lw));
+      var to = num("text-opacity"); if (to !== null) out.push("text_opacity:" + Math.round(to));
+      if ($("alignment").value !== "center") out.push("alignment:" + esc($("alignment").value));
+      if ($("t-shadow").checked) out.push("shadow:1b");
+      if ($("t-see").checked) out.push("see_through:1b");
+      if ($("t-defbg").checked) out.push("default_background:1b");
+      if ($("bg-on").checked) {
+        var rgb = parseInt($("bg-color").value.slice(1), 16), a = Math.max(0, Math.min(255, parseInt($("bg-alpha").value, 10) || 0));
+        out.push("background:" + (((a << 24) | rgb) | 0));
+      }
+    }
+    return out;
+  }
+  function commonFields() {
+    var out = [];
+    var tags = ($("tags").value || "").split(",").map(function (s) { return s.trim(); }).filter(Boolean);
+    if (tags.length) out.push("Tags:[" + tags.map(esc).join(",") + "]");
+    var yaw = parseFloat($("yaw").value) || 0, pitch = parseFloat($("pitch").value) || 0;
+    if (yaw !== 0 || pitch !== 0) out.push("Rotation:[" + nf(yaw) + "," + nf(pitch) + "]");
+    if ($("billboard").value !== "fixed") out.push("billboard:" + esc($("billboard").value));
+    var vr = num("view-range"); if (vr !== null) out.push("view_range:" + nf(vr));
+    var sr = num("shadow-radius"); if (sr !== null) out.push("shadow_radius:" + nf(sr));
+    var ss = num("shadow-strength"); if (ss !== null) out.push("shadow_strength:" + nf(ss));
+    if ($("glow-on").checked) out.push("glow_color_override:" + parseInt($("glow-color").value.slice(1), 16));
+    if ($("bright-on").checked) {
+      var sk = Math.max(0, Math.min(15, parseInt($("bright-sky").value, 10) || 0)), bl = Math.max(0, Math.min(15, parseInt($("bright-block").value, 10) || 0));
+      out.push("brightness:{sky:" + sk + ",block:" + bl + "}");
+    }
+    if ($("interp-on").checked) {
+      out.push("interpolation_duration:" + Math.max(0, parseInt($("interp-dur").value, 10) || 0));
+      out.push("start_interpolation:" + (parseInt($("interp-start").value, 10) || 0));
+    }
+    return out;
+  }
+  var typeName = { block: "block_display", item: "item_display", text: "text_display" };
+  function renderOutput() {
+    var fmt = $("fmt").value, tv = transformValue(fmt);
+    var sel = ($("sel").value || "").trim() || "@n[type=" + typeName[st.type] + "]";
+    $("sel").placeholder = "@n[type=" + typeName[st.type] + "]";
+    var fields = typeFields().concat(commonFields()); fields.push("transformation:" + tv);
+    var pos = ($("pos").value || "").trim() || "~ ~ ~";
+    var text, note = "";
+    if (cmd === "summon") text = "summon " + typeName[st.type] + " " + pos + " {" + fields.join(",") + "}";
+    else if (cmd === "merge") { text = "data merge entity " + sel + " {" + commonFields().concat(["transformation:" + tv]).join(",") + "}"; note = tr("見た目の内容(ブロックなど)は変えず、変換と表示設定だけを書き換えます。", "Rewrites only the transformation and display settings; the content (block etc.) is unchanged."); }
+    else if (cmd === "modify") text = "data modify entity " + sel + " transformation set value " + tv;
+    else text = "{" + fields.join(",") + "}";
+    $("out").textContent = text;
+    $("out-sub").textContent = "Minecraft Java 26.3";
+    $("out-note").textContent = note + (st.type === "block" && st.pivot === "center" ? tr(" 中心基準のため、translation には補正した値を出力しています。", " Center pivot: translation is output with the correction applied.") : "");
+    var m = rowMajor(fullM()), mat = $("mat"); mat.innerHTML = "";
+    m.forEach(function (v, i) { var s = document.createElement("span"); if (i % 4 === 3 && i < 12) s.className = "t"; s.textContent = f6(v); mat.appendChild(s); });
+  }
+  ["fmt", "pos", "sel", "interp-on", "interp-dur", "interp-start", "block-props", "item-count", "item-disp", "billboard", "tags", "view-range", "shadow-radius",
+    "shadow-strength", "glow-on", "glow-color", "bright-on", "bright-sky", "bright-block", "line-width", "text-opacity", "alignment", "t-shadow", "t-see", "t-defbg", "bg-on", "bg-color", "bg-alpha"]
+    .forEach(function (id) { $(id).addEventListener("input", renderOutput); $(id).addEventListener("change", renderOutput); });
+  document.querySelectorAll("[data-cmd]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      cmd = b.getAttribute("data-cmd");
+      document.querySelectorAll("[data-cmd]").forEach(function (x) { x.setAttribute("aria-selected", String(x === b)); });
+      renderOutput();
+    });
+  });
+  $("copy").addEventListener("click", function () {
+    var btn = $("copy"), el = $("out"), text = el.textContent;
+    function fb() { var r = document.createRange(); r.selectNodeContents(el); var s = window.getSelection(); s.removeAllRanges(); s.addRange(r); say(btn, "選択しました", "Selected"); }
+    try { navigator.clipboard.writeText(text).then(function () { say(btn, "コピー済み", "Copied"); }, fb); } catch (e) { fb(); }
+    setTimeout(function () { say(btn, "コピー", "Copy"); }, 1600);
+  });
+
+  function eig3(A) {
+    var a = A.map(function (r) { return r.slice(); }), v = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+    for (var it = 0; it < 100; it++) {
+      var p = 0, q = 1, mx = Math.abs(a[0][1]);
+      if (Math.abs(a[0][2]) > mx) { p = 0; q = 2; mx = Math.abs(a[0][2]); }
+      if (Math.abs(a[1][2]) > mx) { p = 1; q = 2; mx = Math.abs(a[1][2]); }
+      if (mx < 1e-15) break;
+      var th = (a[q][q] - a[p][p]) / (2 * a[p][q]);
+      var t = (th >= 0 ? 1 : -1) / (Math.abs(th) + Math.sqrt(th * th + 1)), c = 1 / Math.sqrt(t * t + 1), s = t * c, k;
+      for (k = 0; k < 3; k++) { var x = a[k][p], y = a[k][q]; a[k][p] = c * x - s * y; a[k][q] = s * x + c * y; }
+      for (k = 0; k < 3; k++) { var x2 = a[p][k], y2 = a[q][k]; a[p][k] = c * x2 - s * y2; a[q][k] = s * x2 + c * y2; }
+      for (k = 0; k < 3; k++) { var x3 = v[k][p], y3 = v[k][q]; v[k][p] = c * x3 - s * y3; v[k][q] = s * x3 + c * y3; }
+    }
+    return { vals: [a[0][0], a[1][1], a[2][2]], vecs: v };
+  }
+  function det3(m) {
+    return m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+  }
+  function mq(m) { var M = new M4().set(m[0][0], m[0][1], m[0][2], 0, m[1][0], m[1][1], m[1][2], 0, m[2][0], m[2][1], m[2][2], 0, 0, 0, 0, 1); return new Q().setFromRotationMatrix(M).normalize(); }
+  function decompose(A) {
+    var B = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], i, j, k;
+    for (i = 0; i < 3; i++) for (j = 0; j < 3; j++) for (k = 0; k < 3; k++) B[i][j] += A[k][i] * A[k][j];
+    var e = eig3(B), V = e.vecs, sig = e.vals.map(function (x) { return Math.sqrt(Math.max(0, x)); });
+    if (Math.min.apply(null, sig) < 1e-8) return null;
+    if (det3(V) < 0) for (i = 0; i < 3; i++) V[i][2] = -V[i][2];
+    var U = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+    for (j = 0; j < 3; j++) for (i = 0; i < 3; i++) { var s = 0; for (k = 0; k < 3; k++) s += A[i][k] * V[k][j]; U[i][j] = s / sig[j]; }
+    if (det3(U) < 0) { for (i = 0; i < 3; i++) U[i][2] = -U[i][2]; sig[2] = -sig[2]; }
+    var Rm = [[V[0][0], V[1][0], V[2][0]], [V[0][1], V[1][1], V[2][1]], [V[0][2], V[1][2], V[2][2]]];
+    return { L: mq(U), S: new V3(sig[0], sig[1], sig[2]), R: mq(Rm) };
+  }
+  (function () {
+    var g = $("dgrid"), s = "";
+    for (var r = 0; r < 3; r++) for (var c = 0; c < 3; c++) s += '<input type="number" step="0.1" id="dm-' + r + c + '" aria-label="行' + (r + 1) + '列' + (c + 1) + '" data-en-aria-label="Row ' + (r + 1) + ' column ' + (c + 1) + '" value="' + (r === c ? 1 : 0) + '">';
+    g.innerHTML = s;
+  })();
+  function setStatus(id, ja, en, ok) { var el = $(id); say(el, ja, en); el.className = "status " + (ok ? "ok" : "err"); }
+  $("dm-cur").addEventListener("click", function () {
+    var m = rowMajor(linearM());
+    for (var r = 0; r < 3; r++) for (var c = 0; c < 3; c++) $("dm-" + r + c).value = fld(m[r * 4 + c]);
+    setStatus("dm-status", "現在の L·S·R を入れました。", "Filled in the current L·S·R.", true);
+  });
+  $("dm-go").addEventListener("click", function () {
+    var A = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+    for (var r = 0; r < 3; r++) for (var c = 0; c < 3; c++) { var v = parseFloat($("dm-" + r + c).value); if (isNaN(v)) { setStatus("dm-status", "数値でない欄があります。", "Some fields are not numbers.", false); return; } A[r][c] = v; }
+    var d = decompose(A);
+    if (!d) { setStatus("dm-status", "つぶれた行列(行列式が0)は分解できません。", "A singular matrix (determinant 0) cannot be decomposed.", false); return; }
+    st.L.copy(d.L); st.S.copy(d.S); st.R.copy(d.R); sync("");
+    var sc = "scale = (" + [d.S.x, d.S.y, d.S.z].map(fld).join(", ") + ")";
+    setStatus("dm-status", "分解して適用しました。" + sc, "Decomposed and applied. " + sc, true);
+  });
+
+  function importText(txt) {
+    var numRe = /-?\d*\.?\d+(?:[eE][-+]?\d+)?/g;
+    function nums(s) { return (s.match(numRe) || []).map(Number); }
+    function grab(k) { var m = txt.match(new RegExp(k + "\\s*:\\s*(\\[[^\\]]*\\]|\\{[^}]*\\})")); return m ? m[1] : null; }
+    function rot(s) {
+      if (!s) return null;
+      if (s.charAt(0) === "[") { var n = nums(s); if (n.length === 4) { var q = new Q(n[0], n[1], n[2], n[3]); return q.length() > 1e-9 ? q.normalize() : null; } return null; }
+      var am = s.match(/angle\s*:\s*(-?\d*\.?\d+(?:[eE][-+]?\d+)?)/), xm = s.match(/axis\s*:\s*(\[[^\]]*\])/);
+      if (!am || !xm) return null; var ax = nums(xm[1]); if (ax.length !== 3) return null;
+      var v = new V3(ax[0], ax[1], ax[2]); if (v.length() < 1e-9) return null; return new Q().setFromAxisAngle(v.normalize(), Number(am[1]));
+    }
+    var found = [];
+    var mt = txt.match(/transformation\s*:\s*\[([^\]]*)\]/);
+    if (mt) {
+      var n16 = nums(mt[1]);
+      if (n16.length === 16) {
+        var A = [[n16[0], n16[1], n16[2]], [n16[4], n16[5], n16[6]], [n16[8], n16[9], n16[10]]], d = decompose(A);
+        if (!d) return "行列式が0で分解できません。";
+        st.L.copy(d.L); st.S.copy(d.S); st.R.copy(d.R); st.T.set(n16[3], n16[7], n16[11]); found.push("行列");
+      }
+    } else {
+      var l = rot(grab("left_rotation")), r = rot(grab("right_rotation")), sc = grab("scale"), tr = grab("translation");
+      if (l) { st.L.copy(l); found.push("left_rotation"); }
+      if (r) { st.R.copy(r); found.push("right_rotation"); }
+      if (sc) { var s = nums(sc); if (s.length === 3) { st.S.set(s[0], s[1], s[2]); found.push("scale"); } else if (s.length === 1) { st.S.set(s[0], s[0], s[0]); found.push("scale"); } }
+      if (tr) { var t = nums(tr); if (t.length === 3) { st.T.set(t[0], t[1], t[2]); found.push("translation"); } }
+    }
+    if (!found.length) return null;
+    st.pivot = "corner"; $("pivot").value = "corner";
+    var rm = txt.match(/Rotation\s*:\s*\[([^\]]*)\]/); if (rm) { var rn = nums(rm[1]); if (rn.length === 2) { $("yaw").value = rn[0]; $("pitch").value = rn[1]; } }
+    var tm = txt.match(/(block|item|text)_display/);
+    if (tm) { $("type").value = tm[1]; setType(tm[1]); }
+    var bn = txt.match(/Name\s*:\s*"([^"]+)"/); if (bn && st.type === "block") { $("block-id").value = bn[1]; buildMesh(); }
+    var im = txt.match(/item\s*:\s*\{[^}]*id\s*:\s*"([^"]+)"/); if (im && st.type === "item") { $("item-id").value = im[1]; buildMesh(); }
+    sync("");
+    return found.join(", ");
+  }
+  $("imp-go").addEventListener("click", function () {
+    var r = importText($("imp").value || "");
+    if (r === null) setStatus("imp-status", "transformation が見つかりませんでした。", "No transformation found.", false);
+    else if (/^行列式/.test(r)) setStatus("imp-status", r, "Cannot decompose: the determinant is 0.", false);
+    else setStatus("imp-status", "読み込みました: " + r, "Loaded: " + r.replace("行列", "matrix"), true);
+  });
+
+  applyLang(); // 後から生成した要素にも反映
+  onLang = renderOutput;
+  buildMesh();
+  setType("block");
+  setView("iso");
+  resize();
+  attachGizmo();
+  applyTheme();
+  if (window.matchMedia) {
+    var mq1 = window.matchMedia("(prefers-color-scheme: dark)");
+    if (mq1.addEventListener) mq1.addEventListener("change", applyTheme);
+  }
+  new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  window.displayStudio = { st: st, decompose: decompose, sync: sync, linearM: linearM, fullM: fullM, actualT: actualT, importText: importText };
+})();
+</script>
+
+</body>
+</html>
